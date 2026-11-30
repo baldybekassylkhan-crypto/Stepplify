@@ -75,33 +75,9 @@ export const getMonthlyTop = async (req, res) => {
       take: 3,
     });
 
-    // If no logs yet this month, fallback to top users by overall points
-    if (monthlyLogs.length === 0) {
-      const topUsers = await prisma.user.findMany({
-        take: 3,
-        orderBy: { points: 'desc' },
-        select: {
-          id: true,
-          fullName: true,
-          school: true,
-          grade: true,
-          points: true,
-          level: true,
-        },
-      });
-
-      const formattedFallback = topUsers.map((u, rank) => ({
-        rank: rank + 1,
-        id: u.id,
-        name: u.fullName,
-        meta: `${u.school} · ${u.grade}`,
-        monthlyPoints: u.points,
-        totalPoints: u.points,
-        level: u.level,
-      }));
-
-      return res.json(formattedFallback);
-    }
+    // Nobody has gained points. Don't show all-time totals instead: they
+    // would look like points gained this month, and a prize depends on them.
+    if (monthlyLogs.length === 0) return res.json([]);
 
     const userIds = monthlyLogs.map(item => item.userId);
     const users = await prisma.user.findMany({

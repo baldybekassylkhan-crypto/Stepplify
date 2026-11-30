@@ -2695,6 +2695,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await fetch(`${API_URL}/leaderboard/monthly`);
         const data = await res.json();
         if (!res.ok) throw new Error('Ошибка загрузки');
+        if (!data.length) {
+          top10List.innerHTML = '<div class="top10-loading">За последние 30 дней баллов пока никто не заработал. Опубликуй статью и стань первым!</div>';
+          return;
+        }
         const medals = ['🥇', '🥈', '🥉'];
         top10List.innerHTML = data.map((u, i) => `
           <div class="top10-row">
