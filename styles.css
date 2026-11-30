@@ -7181,3 +7181,33 @@ body.map-page .topbar:not(.is-light) {
     border-radius: 18px;
   }
 }
+
+/* --- Article subheadings and photos --- */
+.article-reader-heading {
+  color: #fff;
+  font-size: 1.12em;
+  font-weight: 800;
+}
+
+/* One large photo at a time on phones. The edge of the next one shows
+   that the row can be swiped. */
+@media (max-width: 560px) {
+  .article-reader-gallery {
+    scroll-snap-type: x proximity;
+    scroll-padding-left: 0.5rem;
+  }
+
+  .article-reader-gallery .img-originality-wrap {
+    width: 86%;
+    scroll-snap-align: start;
+  }
+
+  .article-reader-gallery .img-originality-wrap:only-child {
+    width: 100%;
+  }
+
+  .article-reader-gallery .img-originality-wrap img {
+    width: 100%;
+    height: 190px;
+  }
+}

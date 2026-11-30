@@ -1707,6 +1707,20 @@ document.addEventListener('DOMContentLoaded', () => {
     </svg>
     <span>${isFav ? 'В избранном' : 'В избранное'}</span>`;
 
+  // Escapes the text and makes subheadings stand out. A subheading is a
+  // short line after a blank one that doesn't end like a sentence and has
+  // more text below it.
+  const formatArticleText = (text) => {
+    const lines = String(text ?? '').split(/\r?\n/);
+    return lines.map((line, i) => {
+      const t = line.trim();
+      const isHeading = i > 0 && t && t.length <= 70 && !lines[i - 1].trim()
+        && /^[\p{Lu}\d]/u.test(t) && !/[.!?…,:;»)"']$/.test(t)
+        && lines.slice(i + 1).some((next) => next.trim());
+      return isHeading ? `<strong class="article-reader-heading">${escapeHtml(t)}</strong>` : escapeHtml(line);
+    }).join('<br>');
+  };
+
   const renderArticleReader = (a) => {
     const cachedUser = JSON.parse(localStorage.getItem('stepplify_user') || 'null');
     const isOwner = !!cachedUser && (cachedUser.id === a.authorId || cachedUser.role === 'moderator' || cachedUser.role === 'admin');
@@ -1843,7 +1857,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ${verificationBadge}
       ${modVerificationBox}
       <div class="article-reader-stats">👁 <span id="articleViewsValue">${escapeHtml(String(a.viewsFormatted ?? a.views ?? 0))}</span></div>
-      <div class="article-reader-body">${escapeHtml(a.content).replace(/\n/g, '<br>')}</div>
+      <div class="article-reader-body">${formatArticleText(a.content)}</div>
       <div class="article-summary-box" id="articleSummaryBox" data-article-id="${a.id}">
         <div class="article-tools-buttons-row">
           <button type="button" class="article-summary-btn" id="articleSummaryBtn" title="Краткий пересказ">

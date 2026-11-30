@@ -18,6 +18,9 @@ export const getPresetVoices = (req, res) => {
 // Clean and prepare text for pleasant natural narration
 function cleanTextForSpeech(text) {
   return text
+    // Sources and photo credits at the end aren't part of the story. Both
+    // headings are required, because "Источники" can also be about springs.
+    .replace(/\r?\n\s*Источники[ \t]*\r?\n[^\n]*\n\s*Фотографии[ \t]*\r?\n[\s\S]*$/, '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/[*#`_~]/g, '')
