@@ -2,10 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import dotenv from 'dotenv';
-
-// ES module imports run before server.js calls dotenv.config(), so load it here.
-dotenv.config();
+import crypto from 'crypto';
+import { isVercel } from '../config.js';
 
 // Never hardcode this: the repository is public.
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -43,6 +41,7 @@ function getKnownChatIds() {
 }
 
 function saveChatIds(chatIds) {
+  if (isVercel) return chatIds; // read-only disk
   try {
     const unique = [...new Set(chatIds)];
     fs.writeFileSync(CHATS_FILE, JSON.stringify(unique, null, 2));
@@ -127,12 +126,17 @@ async function handleTelegramUpdate(update) {
     userStates.set(chatId, text);
     await sendTelegramMessage(
       chatId,
-      `Вы выбрали категорию: <b>${escapeHtml(text)}</b>.\n\nПожалуйста, опишите ваше обращение в сообщении ниже:`
+      `Вы выбрали категорию: <b>${escapeHtml(text)}</b>.\n\nПожалуйста, опишите ваше обращение в сообщении ниже:`,
+      { reply_markup: { force_reply: true } }
     );
     return;
   }
 
-  const category = userStates.get(chatId);
+  // Vercel may handle the next message in another instance with empty memory,
+  // so the category can also be read from our message the user replied to.
+  const repliedTo = msg.reply_to_message?.from?.is_bot ? msg.reply_to_message.text || '' : '';
+  const category = userStates.get(chatId)
+    || repliedTo.match(/^Вы выбрали категорию: (Вопрос|Жалоба|Пожелание)\./)?.[1];
   if (category) {
     userStates.delete(chatId);
     
@@ -159,7 +163,7 @@ async function handleTelegramUpdate(update) {
   }
 }
 
-async function startTelegramPolling() {
+export async function startTelegramPolling() {
   if (isPolling) return;
   if (!TELEGRAM_BOT_TOKEN) {
     console.warn('TELEGRAM_BOT_TOKEN is not set: the support bot is disabled.');
@@ -171,6 +175,16 @@ async function startTelegramPolling() {
     try {
       const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?offset=${updateOffset}&timeout=10`);
       const data = await res.json();
+      if (data.error_code === 401 || data.error_code === 404) {
+        console.warn('Telegram rejected TELEGRAM_BOT_TOKEN: the support bot is disabled.');
+        isPolling = false;
+        return;
+      }
+      if (data.error_code === 409) {
+        // A webhook (the deployed site) or another computer runs this bot.
+        await new Promise(r => setTimeout(r, 30000));
+        continue;
+      }
       if (data.ok && Array.isArray(data.result)) {
         for (const update of data.result) {
           updateOffset = update.update_id + 1;
@@ -184,8 +198,22 @@ async function startTelegramPolling() {
   }
 }
 
-// Start polling immediately when module is imported in server
-startTelegramPolling();
+// Vercel can't poll, so Telegram calls this endpoint instead. Telegram sends
+// the secret chosen in scripts/set-telegram-webhook.mjs with every request.
+export const telegramWebhook = async (req, res) => {
+  const expected = Buffer.from(process.env.TELEGRAM_WEBHOOK_SECRET || '');
+  const received = Buffer.from(req.get('X-Telegram-Bot-Api-Secret-Token') || '');
+  if (!expected.length || expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+  try {
+    await handleTelegramUpdate(req.body || {});
+  } catch (err) {
+    console.error('Telegram webhook error:', err.message);
+  }
+  // Always acknowledge, otherwise Telegram keeps resending the same update.
+  return res.json({ ok: true });
+};
 
 export const sendSupportMessage = async (req, res) => {
   try {

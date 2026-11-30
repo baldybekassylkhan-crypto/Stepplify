@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import prisma from './db.js';
 
 export async function seedDatabase() {
@@ -11,7 +12,8 @@ export async function seedDatabase() {
 
     console.log('Seeding initial data for Stepplify database...');
 
-    const defaultPassword = await bcrypt.hash('password123', 10);
+    // Random and never shown, so nobody can log in to the demo profiles.
+    const defaultPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
 
     // Create demo users from Kazakh schools and universities
     const usersData = [

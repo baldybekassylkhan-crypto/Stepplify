@@ -1,8 +1,5 @@
 import express from 'express';
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
-import { fileURLToPath } from 'url';
 
 import { registerUser, loginUser, getUserProfile, updateAvatar, updateProfile, updateUserRole } from '../controllers/authController.js';
 import { createArticle, getAllArticles, getRecentArticles, incrementViews, getArticleById, rateArticle, replyToReview, updateArticle, deleteArticle, deleteReview, deleteReply, editReply, updateVerificationScore, updateImageOriginality } from '../controllers/articleController.js';
@@ -12,40 +9,24 @@ import { searchUsers, sendFriendRequest, respondToFriendRequest, removeFriendshi
 import { aiEditDraft, summarizeArticle } from '../controllers/aiController.js';
 import { getArticlePodcastAudio, getPresetVoices } from '../controllers/podcastController.js';
 import { generateTravelRoute, calculateTripCost } from '../controllers/travelController.js';
-import { sendSupportMessage } from '../controllers/supportController.js';
+import { sendSupportMessage, telegramWebhook } from '../controllers/supportController.js';
 import { createReport, getReports, updateReportStatus, getPendingReportsCount } from '../controllers/reportController.js';
-import { authenticateToken, optionalAuth } from '../middleware/authMiddleware.js';
+import { authenticateToken, optionalAuth, requireAdmin } from '../middleware/authMiddleware.js';
+import { isAllowedImage } from '../storage.js';
 
 const router = express.Router();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const isRailwayData = process.env.DATABASE_URL && process.env.DATABASE_URL.includes('/data/');
-const uploadsDir = isRailwayData ? '/data/uploads' : path.join(__dirname, '../../uploads');
-
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    cb(null, file.fieldname + '-' + uniqueSuffix + ext);
-  },
-});
-
+// Uploads stay in memory; storage.js decides where the final file goes.
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    if (isAllowedImage(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Только форматы изображений разрешены!'));
+      const err = new Error('Разрешены только изображения: JPG, PNG, WebP, GIF, AVIF, HEIC.');
+      err.isUploadError = true;
+      cb(err);
     }
   },
 });
@@ -81,7 +62,7 @@ router.get('/articles/:id/podcast', optionalAuth, getArticlePodcastAudio);
 router.get('/articles/:id/audio', optionalAuth, getArticlePodcastAudio);
 router.get('/podcast/voices', getPresetVoices);
 
-router.post('/users/:userId/points', addPoints);
+router.post('/users/:userId/points', authenticateToken, requireAdmin, addPoints);
 router.get('/leaderboard/monthly', getMonthlyTop);
 router.get('/leaderboard/schools', getSchoolLeaderboard);
 router.get('/winners', getWinnersList);
@@ -93,6 +74,7 @@ router.delete('/friends/:userId', authenticateToken, removeFriendship);
 
 router.post('/ai/edit-draft', authenticateToken, aiEditDraft);
 router.post('/support', optionalAuth, sendSupportMessage);
+router.post('/telegram/webhook', telegramWebhook);
 router.post('/travel/route', generateTravelRoute);
 router.post('/travel/cost', calculateTripCost);
 

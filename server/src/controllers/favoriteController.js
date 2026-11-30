@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../db.js';
 
 const formatViews = (count) => {
   if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;

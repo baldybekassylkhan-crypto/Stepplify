@@ -1,0 +1,11 @@
+node_modules
+.git
+.claude
+.vscode
+.mcp.json
+.env*
+*.db
+*.log
+server/uploads
+slide-*
+Desktop*.mp4

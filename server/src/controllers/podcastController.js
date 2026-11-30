@@ -1,18 +1,7 @@
 import prisma from '../db.js';
 import axios from 'axios';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const isRailwayData = process.env.DATABASE_URL && process.env.DATABASE_URL.includes('/data/');
-const uploadsDir = isRailwayData ? '/data/uploads' : path.join(__dirname, '../../uploads');
-const podcastsDir = path.join(uploadsDir, 'podcasts');
-
-if (!fs.existsSync(podcastsDir)) {
-  fs.mkdirSync(podcastsDir, { recursive: true });
-}
+import crypto from 'crypto';
+import { fileExists, saveFile, serveFile } from '../storage.js';
 
 export const PRESET_VOICES = {
   adam: { id: 'pNInz6obpgDQGcFmaJgB', name: 'Адам (Adam)', desc: 'Классический глубокий мужской голос' },
@@ -237,36 +226,29 @@ export const getArticlePodcastAudio = async (req, res) => {
     const voiceInfo = PRESET_VOICES[voiceKey];
     const elevenVoiceId = voiceInfo.id;
 
-    const filePath = path.join(podcastsDir, `article_${article.id}_${voiceKey}_${PODCAST_ENGINE_VERSION}.mp3`);
-    const lockKey = `${articleId}_${voiceKey}`;
-
-    // Check if audio file already exists and is fresh
-    if (fs.existsSync(filePath)) {
-      const stats = fs.statSync(filePath);
-      const articleUpdated = article.updatedAt ? new Date(article.updatedAt).getTime() : 0;
-      if (stats.mtimeMs >= articleUpdated && stats.size > 1024) {
-        res.setHeader('Content-Type', 'audio/mpeg');
-        res.setHeader('Accept-Ranges', 'bytes');
-        return res.sendFile(filePath);
-      }
-    }
-
-    // Wait if generation is already in progress for this article & voice
-    if (activeGenerations.has(lockKey)) {
-      await activeGenerations.get(lockKey);
-      if (fs.existsSync(filePath)) {
-        res.setHeader('Content-Type', 'audio/mpeg');
-        res.setHeader('Accept-Ranges', 'bytes');
-        return res.sendFile(filePath);
-      }
-    }
-
     const authorName = article.author?.fullName ? `Автор: ${article.author.fullName}. ` : '';
     const cleanContent = cleanTextForSpeech(article.content);
     const fullSpeechText = `${article.title}. ${authorName}${cleanContent}`;
 
-    if (!fullSpeechText.trim()) {
+    if (!cleanContent) {
       return res.status(400).json({ error: 'Нет текста для озвучивания' });
+    }
+
+    // The name depends on the spoken text, so audio is regenerated only when
+    // the text changes. Don't use updatedAt: every page view changes it.
+    const textHash = crypto.createHash('sha256').update(fullSpeechText).digest('hex').slice(0, 16);
+    const fileName = `podcasts/article_${article.id}_${voiceKey}_${PODCAST_ENGINE_VERSION}_${textHash}.mp3`;
+    // Backup voices get their own file, so a temporary ElevenLabs failure
+    // doesn't replace the natural voice for good.
+    const fallbackName = fileName.replace(/\.mp3$/, '_fallback.mp3');
+    const lockKey = fileName;
+
+    if (await serveFile(res, fileName)) return;
+
+    // Wait if generation is already in progress for this article & voice
+    if (activeGenerations.has(lockKey)) {
+      const readyName = await activeGenerations.get(lockKey);
+      if (await serveFile(res, readyName)) return;
     }
 
     const elevenKey = process.env.ELEVENLABS_API_KEY;
@@ -286,6 +268,12 @@ export const getArticlePodcastAudio = async (req, res) => {
         }
       }
 
+      if (finalMp3) {
+        await saveFile(fileName, finalMp3, 'audio/mpeg');
+        return fileName;
+      }
+      if (await fileExists(fallbackName)) return fallbackName;
+
       // 2. High-quality deep male neural voice fallback (Dmitry / Daulet)
       if (!finalMp3) {
         try {
@@ -303,21 +291,20 @@ export const getArticlePodcastAudio = async (req, res) => {
         finalMp3 = await generateGoogleTtsAudio(fullSpeechText);
       }
 
-      fs.writeFileSync(filePath, finalMp3);
-      return filePath;
+      await saveFile(fallbackName, finalMp3, 'audio/mpeg');
+      return fallbackName;
     })();
 
     activeGenerations.set(lockKey, genPromise);
 
+    let readyName;
     try {
-      await genPromise;
+      readyName = await genPromise;
     } finally {
       activeGenerations.delete(lockKey);
     }
 
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Accept-Ranges', 'bytes');
-    return res.sendFile(filePath);
+    if (!(await serveFile(res, readyName))) throw new Error('Generated podcast was not saved');
   } catch (err) {
     console.error('[Podcast] Audio generation error:', err.message);
     return res.status(500).json({

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import crypto from 'crypto';
 import prisma from '../db.js';
 
 // Baseline word-boundary patterns used by the offline fallback (and as a
@@ -245,19 +246,13 @@ export const aiEditDraft = async (req, res) => {
 import fs from 'fs';
 import path from 'path';
 
-export const checkImageOriginality = async (absoluteImagePath) => {
+export const checkImageOriginality = async (imageBuffer, extension) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { isOriginal: null, confidence: 'low', reason: 'API ключ не настроен' };
 
   try {
-    if (!fs.existsSync(absoluteImagePath)) {
-      console.warn('[AI] Image file does not exist on disk:', absoluteImagePath);
-      return { isOriginal: null, confidence: 'low', reason: 'Файл не найден' };
-    }
-
-    const imageBuffer = fs.readFileSync(absoluteImagePath);
     const base64Image = imageBuffer.toString('base64');
-    const ext = path.extname(absoluteImagePath).toLowerCase().replace('.', '');
+    const ext = extension.toLowerCase().replace('.', '');
     const mimeType = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
       : ext === 'png' ? 'image/png'
       : ext === 'webp' ? 'image/webp'
@@ -330,7 +325,9 @@ export const summarizeArticle = async (req, res) => {
       return res.status(404).json({ error: 'Публикация не найдена' });
     }
 
-    const cacheKey = `summary_${article.id}_${article.updatedAt?.getTime() || 0}`;
+    // Not updatedAt: every page view changes it, which made the cache useless.
+    const textHash = crypto.createHash('sha256').update(`${article.title}\n${article.content}`).digest('hex');
+    const cacheKey = `summary_${article.id}_${textHash}`;
     if (summaryCache.has(cacheKey)) {
       const cached = summaryCache.get(cacheKey);
       return res.json({

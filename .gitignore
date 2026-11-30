@@ -29,3 +29,12 @@ Desktop*.mp4
 shot.js
 shot2.js
 phrase-*.png
+
+# Vercel
+.vercel/
+dist/
+
+# Any other local databases or env files
+*.db
+.env*
+!.env.example

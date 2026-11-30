@@ -5,12 +5,15 @@
   "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "build": "npx prisma db push --accept-data-loss",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "prisma:seed": "node src/seed.js"
+    "prisma:seed": "node src/seed.js",
+    "vercel-build": "prisma generate && node scripts/setup-turso.mjs && node scripts/build-static.mjs",
+    "turso:setup": "node scripts/setup-turso.mjs",
+    "make-admin": "node scripts/make-admin.mjs",
+    "telegram:webhook": "node scripts/set-telegram-webhook.mjs"
   },
   "keywords": [
     "stepplify",
@@ -21,19 +24,23 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@libsql/client": "^0.8.1",
+    "@prisma/adapter-libsql": "^6.19.3",
     "@prisma/client": "^6.19.3",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.12.0",
     "axios": "^1.7.9",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.1",
     "jsonwebtoken": "^9.0.2",
-    "msedge-tts": "^2.0.8",
+    "msedge-tts": "^2.1.1",
     "multer": "^1.4.5-lts.1",
+    "prisma": "^6.19.3",
     "sharp": "^0.35.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.7",
-    "prisma": "^6.19.3"
+    "nodemon": "^3.1.7"
   }
 }

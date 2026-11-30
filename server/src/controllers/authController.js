@@ -1,9 +1,9 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import sharp from 'sharp';
-import fs from 'fs';
-import path from 'path';
 import prisma from '../db.js';
+import { JWT_SECRET } from '../config.js';
+import { saveFile } from '../storage.js';
 
 // Helper to calculate user level based on points
 const calculateLevel = (points) => {
@@ -41,7 +41,9 @@ export const registerUser = async (req, res) => {
         grade,
         points: initialPoints,
         level: initialLevel,
-        role: email.toLowerCase().includes('baldybek') ? 'admin' : 'user',
+        // Never derive a role from the email: addresses aren't verified.
+        // Admins are appointed with: npm run make-admin -- <email>
+        role: 'user',
         pointLogs: {
           create: {
             points: initialPoints,
@@ -67,7 +69,7 @@ export const registerUser = async (req, res) => {
 
     const token = jwt.sign(
       { id: newUser.id, email: newUser.email, role: newUser.role },
-      process.env.JWT_SECRET || 'stepplify_secret_jwt_key_2026',
+      JWT_SECRET,
       { expiresIn: '365d' }
     );
 
@@ -91,10 +93,7 @@ export const loginUser = async (req, res) => {
       return res.status(400).json({ error: 'Укажите email и пароль.' });
     }
 
-    let user = await prisma.user.findUnique({ where: { email } });
-    if (user && user.email.toLowerCase().includes('baldybek') && user.role !== 'admin') {
-      user = await prisma.user.update({ where: { id: user.id }, data: { role: 'admin' } });
-    }
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return res.status(401).json({ error: 'Неверный email или пароль.' });
     }
@@ -106,7 +105,7 @@ export const loginUser = async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET || 'stepplify_secret_jwt_key_2026',
+      JWT_SECRET,
       { expiresIn: '365d' }
     );
 
@@ -224,8 +223,8 @@ export const updateProfile = async (req, res) => {
   }
 };
 
-// 5. UpdateAvatar — multer has already validated it's an image and saved
-// the raw upload to /uploads (see the shared `upload` config in
+// 5. UpdateAvatar — multer has already checked the declared image type and
+// holds the raw upload in memory (see the shared `upload` config in
 // routes/api.js). Before pointing the user at it, run it through sharp:
 // - rotate() bakes in the phone's EXIF orientation instead of leaving it
 //   to the browser (which some don't honor consistently in <img>).
@@ -238,7 +237,7 @@ export const updateProfile = async (req, res) => {
 //   whatever compression the source file already had baked in, so a
 //   screenshotted/re-saved/multiply-compressed source doesn't carry its
 //   artifacts forward into every future render of the avatar.
-// The raw upload is deleted once the processed copy exists.
+// Only the processed copy is ever stored.
 const AVATAR_SIZE = 512;
 
 export const updateAvatar = async (req, res) => {
@@ -248,15 +247,14 @@ export const updateAvatar = async (req, res) => {
     }
 
     const outputFilename = `avatar-${Date.now()}-${Math.round(Math.random() * 1e9)}.jpg`;
-    const outputPath = path.join(req.file.destination, outputFilename);
 
-    await sharp(req.file.path)
+    const processed = await sharp(req.file.buffer)
       .rotate()
       .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover', position: 'attention' })
       .jpeg({ quality: 90, mozjpeg: true })
-      .toFile(outputPath);
+      .toBuffer();
 
-    await fs.promises.unlink(req.file.path).catch(() => {});
+    await saveFile(outputFilename, processed, 'image/jpeg');
 
     const avatarUrl = `/uploads/${outputFilename}`;
     await prisma.user.update({
@@ -280,13 +278,24 @@ export const updateUserRole = async (req, res) => {
     const { id } = req.params;
     const { role } = req.body;
     
-    // Verify requester is a moderator or admin
-    if (req.user.role !== 'moderator' && req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-
     if (!['user', 'moderator', 'admin'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role' });
+    }
+
+    // Roles come from the database: the one in the token may be out of date.
+    const [requester, target] = await Promise.all([
+      prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } }),
+      prisma.user.findUnique({ where: { id: parseInt(id, 10) || 0 }, select: { role: true } }),
+    ]);
+    if (requester?.role !== 'moderator' && requester?.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    if (!target) {
+      return res.status(404).json({ error: 'Пользователь не найден.' });
+    }
+    // Moderators manage moderators; only admins grant or change the admin role.
+    if (requester.role !== 'admin' && (role === 'admin' || target.role === 'admin')) {
+      return res.status(403).json({ error: 'Только администратор может менять роль администратора.' });
     }
 
     const updatedUser = await prisma.user.update({

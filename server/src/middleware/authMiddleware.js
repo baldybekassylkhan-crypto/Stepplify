@@ -1,4 +1,6 @@
 import jwt from 'jsonwebtoken';
+import prisma from '../db.js';
+import { JWT_SECRET } from '../config.js';
 
 export const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
@@ -11,11 +13,25 @@ export const authenticateToken = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'stepplify_secret_jwt_key_2026', { ignoreExpiration: true });
+    const decoded = jwt.verify(token, JWT_SECRET, { ignoreExpiration: true });
     req.user = decoded;
     next();
   } catch (err) {
     return res.status(403).json({ error: 'Недействительный токен.' });
+  }
+};
+
+// Use after authenticateToken. Reads the role from the database because the
+// one inside the token may be out of date.
+export const requireAdmin = async (req, res, next) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } });
+    if (user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Доступно только администратору.' });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
   }
 };
 
@@ -32,7 +48,7 @@ export const optionalAuth = (req, res, next) => {
   if (!token) return next();
 
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET || 'stepplify_secret_jwt_key_2026', { ignoreExpiration: true });
+    req.user = jwt.verify(token, JWT_SECRET, { ignoreExpiration: true });
   } catch {
     // Invalid token on an optional route — treat as a guest
     // rather than failing the request.

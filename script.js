@@ -521,6 +521,39 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const API_URL = '/api';
+
+  // The hosted site rejects requests over 4.5 MB, so photos are downscaled in
+  // the browser first. Small files, GIFs (they may be animated) and formats
+  // the browser can't decode are sent unchanged.
+  const MAX_UPLOAD_BYTES = 4.2 * 1024 * 1024;
+  const MAX_PHOTO_BYTES = 1.3 * 1024 * 1024;
+  const shrinkPhoto = async (file) => {
+    if (file.size <= MAX_PHOTO_BYTES || file.type === 'image/gif') return file;
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      return file;
+    }
+    let best = file;
+    for (const [side, quality] of [[2048, 0.85], [1600, 0.8], [1280, 0.7]]) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // JPEG has no transparency
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob && blob.size < best.size) {
+        best = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+      }
+      if (best.size <= MAX_PHOTO_BYTES) break;
+    }
+    bitmap.close();
+    return best;
+  };
   // avatarUrl comes back from the server as a root-relative path like
   // "/uploads/avatar-....jpg" — fine when the page itself is served
   // from the same origin as the API (http://localhost:5000), but if
@@ -1053,7 +1086,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('publishError').textContent = 'Можно прикрепить максимум 3 фотографии.';
         return;
       }
-      for (const f of files) fd.append('images', f);
+      const photos = await Promise.all([...files].map(shrinkPhoto));
+      if (photos.reduce((sum, p) => sum + p.size, 0) > MAX_UPLOAD_BYTES) {
+        throw new Error('Фотографии слишком большие. Выберите файлы поменьше или в формате JPG.');
+      }
+      for (const photo of photos) fd.append('images', photo);
 
       const res = await fetch(
         isEditing ? `${API_URL}/articles/${editingArticleId}` : `${API_URL}/articles`,
@@ -2983,7 +3020,11 @@ document.addEventListener('DOMContentLoaded', () => {
       profileAvatarBtn.disabled = true;
       try {
         const fd = new FormData();
-        fd.append('avatar', file);
+        const photo = await shrinkPhoto(file);
+        if (photo.size > MAX_UPLOAD_BYTES) {
+          throw new Error('Фото слишком большое. Выберите файл поменьше или в формате JPG.');
+        }
+        fd.append('avatar', photo);
         const res = await fetch(`${API_URL}/users/avatar`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` },

@@ -1,7 +1,8 @@
 import prisma from '../db.js';
 import path from 'path';
-import fs from 'fs';
+import { waitUntil } from '@vercel/functions';
 import { checkImageOriginality } from './aiController.js';
+import { readFile, saveImageUpload } from '../storage.js';
 
 // Helper to format view numbers like 512, 1.2K, 3.4M
 const formatViews = (views) => {
@@ -21,22 +22,17 @@ export const triggerImageCheck = (articleId, imagePaths) => {
   if (activeImageChecks.has(articleId)) return;
 
   activeImageChecks.add(articleId);
-  setImmediate(async () => {
+  const check = async () => {
     try {
-      const isRailwayData = process.env.DATABASE_URL && process.env.DATABASE_URL.includes('/data/');
-      const uploadsBase = isRailwayData
-        ? '/data/uploads'
-        : path.join(path.dirname(new URL(import.meta.url).pathname), '../../uploads');
-
       const results = await Promise.all(
         imagePaths.map(async (urlPath) => {
           const filename = path.basename(urlPath);
-          const absPath = path.join(uploadsBase, filename);
-          if (!fs.existsSync(absPath)) {
+          const image = await readFile(filename);
+          if (!image) {
             return { url: urlPath, isOriginal: null, confidence: 'low', reason: 'Файл не найден' };
           }
-          const check = await checkImageOriginality(absPath);
-          return { url: urlPath, ...check };
+          const result = await checkImageOriginality(image, path.extname(filename));
+          return { url: urlPath, ...result };
         })
       );
       await prisma.article.update({
@@ -49,7 +45,10 @@ export const triggerImageCheck = (articleId, imagePaths) => {
     } finally {
       activeImageChecks.delete(articleId);
     }
-  });
+  };
+  // Vercel freezes a function once it responds, unless told to wait.
+  // Outside Vercel the check simply continues in the background.
+  waitUntil(check());
 };
 
 // 1. CreateArticle
@@ -71,7 +70,7 @@ export const createArticle = async (req, res) => {
     // Handle uploaded file paths
     let imagePaths = [];
     if (req.files && req.files.length > 0) {
-      imagePaths = req.files.map(file => `/uploads/${file.filename}`);
+      imagePaths = await Promise.all(req.files.map(saveImageUpload));
     }
 
     // Save article in database
@@ -475,7 +474,7 @@ export const updateArticle = async (req, res) => {
     // article's existing gallery as-is.
     let imagesData = {};
     if (req.files && req.files.length > 0) {
-      const newImages = req.files.map((file) => `/uploads/${file.filename}`);
+      const newImages = await Promise.all(req.files.map(saveImageUpload));
       imagesData = { images: JSON.stringify(newImages), imageOriginality: '[]' };
       triggerImageCheck(articleId, newImages);
     }
