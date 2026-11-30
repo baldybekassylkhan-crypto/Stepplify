@@ -2731,7 +2731,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ============ Public Profile Modal ============
   const renderPublicUserProfile = (container, u) => {
-    const metaLine = [u.school, u.grade ? `${u.grade} класс` : '', u.region].filter(Boolean).join(' · ');
+    const metaLine = [u.school, /^\d+$/.test(u.grade || '') ? `${u.grade} класс` : u.grade, u.region].filter(Boolean).join(' · ');
     const articles = Array.isArray(u.articles) ? u.articles : [];
 
     let friendBtnHtml = '';
@@ -4643,14 +4643,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const marqueeTrack = document.getElementById('marqueeTrack');
   if (marqueeTrack) {
     const articles = [
-      { tag: 'Наука', tagClass: 'tag-science', title: 'Как тают ледники Тянь-Шаня: анализ данных за 10 лет', author: 'Айгерим Қайратова', meta: 'НИШ ФМН · 11 класс', views: '1.2K' },
-      { tag: 'Технологии', tagClass: 'tag-tech', title: 'ИИ в школьном образовании Казахстана', author: 'Ерлан Смагулов', meta: 'КБТУ · 2 курс', views: '845' },
-      { tag: 'Экология', tagClass: 'tag-eco', title: 'Экология Каспийского моря: тревожные тренды', author: 'Дана Ахметова', meta: 'НИШ ХБН · 10 класс', views: '980' },
-      { tag: 'История', tagClass: 'tag-history', title: 'Великий Шёлковый путь: новый взгляд историков', author: 'Тимур Жаксыбеков', meta: 'КазНУ · 3 курс', views: '712' },
+      { tag: 'Наука', tagClass: 'tag-science', title: 'Как тают ледники Тянь-Шаня: анализ данных за 10 лет', author: 'Айгерим Қайратова', meta: 'НИШ Алматы-Медеу · 11 класс', views: '1.2K' },
+      { tag: 'Технологии', tagClass: 'tag-tech', title: 'ИИ в школьном образовании Казахстана', author: 'Ерлан Смагулов', meta: 'НИШ города Павлодар · 12 класс', views: '845' },
+      { tag: 'Экология', tagClass: 'tag-eco', title: 'Экология Каспийского моря: тревожные тренды', author: 'Дана Ахметова', meta: 'НИШ Астана-Нура · 10 класс', views: '980' },
+      { tag: 'История', tagClass: 'tag-history', title: 'Великий Шёлковый путь: новый взгляд историков', author: 'Тимур Жаксыбеков', meta: 'НИШ города Усть-Каменогорск · 11 класс', views: '712' },
       { tag: 'Психология', tagClass: 'tag-psych', title: 'Психология подросткового возраста в цифровую эпоху', author: 'Алия Нурланова', meta: 'НИШ ХБН · 11 класс', views: '654' },
-      { tag: 'Технологии', tagClass: 'tag-tech', title: 'Возобновляемая энергетика в регионах РК', author: 'Данияр Сериков', meta: 'Satbayev University', views: '590' },
+      { tag: 'Технологии', tagClass: 'tag-tech', title: 'Возобновляемая энергетика в регионах РК', author: 'Данияр Сериков', meta: 'НИШ города Тараз · 10 класс', views: '590' },
       { tag: 'Эссе', tagClass: 'tag-essay', title: 'Что значит быть казахстанцем в XXI веке', author: 'Жанна Мұратқызы', meta: 'НИШ ФМН · 12 класс', views: '430' },
-      { tag: 'Наука', tagClass: 'tag-science', title: 'Математические модели изменения климата', author: 'Асхат Бекенов', meta: 'ЕНУ · 4 курс', views: '512' },
+      { tag: 'Наука', tagClass: 'tag-science', title: 'Математические модели изменения климата', author: 'Асхат Бекенов', meta: 'НИШ города Караганда · 12 класс', views: '512' },
     ];
 
     const renderCard = (a) => {

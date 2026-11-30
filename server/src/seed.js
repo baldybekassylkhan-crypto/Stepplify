@@ -17,12 +17,12 @@ export async function seedDatabase() {
 
     // Create demo users from Kazakh schools and universities
     const usersData = [
-      { email: 'aigerim@nis.kz', fullName: 'Айгерим Қайратова', region: 'Алматы', district: 'Бостандыкский', school: 'НИШ ФМН', grade: '11 класс', points: 450, level: 5 },
-      { email: 'erlan@kbtu.kz', fullName: 'Ерлан Смагулов', region: 'Алматы', district: 'Алмалинский', school: 'КБТУ', grade: '2 курс', points: 380, level: 4 },
-      { email: 'dana@nis.kz', fullName: 'Дана Ахметова', region: 'Астана', district: 'Есильский', school: 'НИШ ХБН', grade: '10 класс', points: 310, level: 4 },
-      { email: 'timur@kaznu.kz', fullName: 'Тимур Жаксыбеков', region: 'Алматы', district: 'Бостандыкский', school: 'КазНУ', grade: '3 курс', points: 290, level: 3 },
-      { email: 'askhat@enu.kz', fullName: 'Асхат Бекенов', region: 'Астана', district: 'Алматы', school: 'ЕНУ', grade: '4 курс', points: 260, level: 3 },
-      { email: 'daniyar@satbayev.kz', fullName: 'Данияр Сериков', region: 'Алматы', district: 'Медеуский', school: 'Satbayev University', grade: '1 курс', points: 220, level: 3 },
+      { email: 'aigerim@nis.kz', fullName: 'Айгерим Қайратова', region: 'г. Алматы', district: 'г. Алматы', school: 'НИШ Алматы-Медеу', grade: '11 класс', points: 450, level: 5 },
+      { email: 'erlan@kbtu.kz', fullName: 'Ерлан Смагулов', region: 'Павлодарская область', district: 'Павлодарская область', school: 'НИШ города Павлодар', grade: '12 класс', points: 380, level: 4 },
+      { email: 'dana@nis.kz', fullName: 'Дана Ахметова', region: 'г. Астана', district: 'г. Астана', school: 'НИШ Астана-Нура', grade: '10 класс', points: 310, level: 4 },
+      { email: 'timur@kaznu.kz', fullName: 'Тимур Жаксыбеков', region: 'Восточно-Казахстанская область', district: 'Восточно-Казахстанская область', school: 'НИШ города Усть-Каменогорск', grade: '11 класс', points: 290, level: 3 },
+      { email: 'askhat@enu.kz', fullName: 'Асхат Бекенов', region: 'Карагандинская область', district: 'Карагандинская область', school: 'НИШ города Караганда', grade: '12 класс', points: 260, level: 3 },
+      { email: 'daniyar@satbayev.kz', fullName: 'Данияр Сериков', region: 'Жамбылская область', district: 'Жамбылская область', school: 'НИШ города Тараз', grade: '10 класс', points: 220, level: 3 },
     ];
 
     const users = [];
