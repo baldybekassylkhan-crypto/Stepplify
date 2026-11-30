@@ -5003,9 +5003,18 @@ body.map-page {
 .article-actions-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   margin-bottom: 1rem;
+}
+.article-actions-row::-webkit-scrollbar {
+  display: none;
+}
+.article-actions-row > * {
+  flex-shrink: 0;
 }
 .article-favorite-btn {
   display: inline-flex;
@@ -6813,6 +6822,187 @@ body {
 .brand-name { font-size: 0; }
 .brand-name::after { content: "Stepplify"; font-size: 21px; }
 
-/* Translate Fix */
-.brand-name { font-size: 0 !important; }
-.brand-name::after { content: "Stepplify"; font-size: 21px; }
+/* ============================================================
+   Publish Form — Note checkbox & animated fields (Brand Red)
+   ============================================================ */
+
+/* Collapsible note fields with buttery-smooth grid-row animation */
+.publish-note-fields {
+  display: grid !important;
+  grid-template-rows: 0fr !important;
+  opacity: 0 !important;
+  transition: grid-template-rows 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+              opacity 0.35s ease,
+              margin 0.45s cubic-bezier(0.25, 1, 0.5, 1) !important;
+  margin: 0 !important;
+}
+
+.publish-note-fields.is-open {
+  grid-template-rows: 1fr !important;
+  opacity: 1 !important;
+  margin-top: 10px !important;
+  margin-bottom: 6px !important;
+}
+
+.publish-note-fields-inner {
+  overflow: hidden !important;
+  min-height: 0 !important;
+}
+
+.publish-note-card {
+  padding: 14px 16px !important;
+  background: rgba(181, 48, 63, 0.07) !important;
+  border: 1px solid rgba(181, 48, 63, 0.25) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important;
+  transform: translateY(-8px) !important;
+  transition: transform 0.45s cubic-bezier(0.25, 1, 0.5, 1) !important;
+}
+
+.publish-note-fields.is-open .publish-note-card {
+  transform: translateY(0) !important;
+}
+
+.publish-note-card .auth-field label {
+  font-size: 0.75rem !important;
+  color: rgba(255, 255, 255, 0.7) !important;
+  margin-bottom: 5px !important;
+}
+
+.publish-note-card .auth-field input[type="text"]:focus {
+  border-color: rgba(181, 48, 63, 0.7) !important;
+  box-shadow: 0 0 0 2px rgba(181, 48, 63, 0.2) !important;
+}
+
+/* ============================================================
+   Article Reader — Note "?" Button next to "Удалить" (Brand Red)
+   ============================================================ */
+
+.article-note-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 999px !important;
+  background: rgba(181, 48, 63, 0.15) !important;
+  border: 1.5px solid rgba(181, 48, 63, 0.45) !important;
+  color: #fca5a5 !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  flex-shrink: 0 !important;
+}
+
+.article-note-btn:hover {
+  background: rgba(181, 48, 63, 0.32);
+  border-color: rgba(181, 48, 63, 0.85);
+  color: #ffffff;
+  transform: scale(1.08);
+}
+
+/* ============================================================
+   Article Note Popup Modal (Clean, No Emojis, Perfect Alignment)
+   ============================================================ */
+
+.article-note-popup {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  padding: 20px;
+}
+
+.article-note-popup.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.article-note-popup-inner {
+  background: rgba(22, 22, 36, 0.98);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(181, 48, 63, 0.35);
+  border-radius: 18px;
+  padding: 22px 20px 20px;
+  max-width: 390px;
+  width: 100%;
+  position: relative;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(181, 48, 63, 0.15);
+  transform: translateY(-8px);
+  transition: transform 0.22s ease;
+}
+
+.article-note-popup.is-visible .article-note-popup-inner {
+  transform: translateY(0);
+}
+
+.article-note-popup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.article-note-popup-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.article-note-popup-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-bottom: 16px;
+  padding-right: 28px;
+}
+
+.article-note-item {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  padding: 14px 16px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid var(--accent, #b5303f) !important;
+  border-radius: 10px !important;
+  margin-bottom: 10px !important;
+}
+
+.article-note-item:last-child {
+  margin-bottom: 0 !important;
+}
+
+.article-note-label {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: #fca5a5 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+}
+
+.article-note-text {
+  font-size: 0.92rem !important;
+  color: #f1f5f9 !important;
+  line-height: 1.5 !important;
+  word-break: break-word !important;
+  margin: 0 !important;
+}
+

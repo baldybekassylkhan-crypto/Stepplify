@@ -33,13 +33,24 @@ app.use('/uploads', express.static(uploadsPath));
 // actually just never reached the browser. /uploads above is unaffected
 // and keeps normal caching since published images don't change.
 const frontendPath = path.join(__dirname, '../../');
-app.use(express.static(frontendPath, {
-  setHeaders: (res, filePath) => {
-    if (/\.(html|js|css)$/.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-    }
-  },
-}));
+
+// Only these files are public. Never pass the whole project root to
+// express.static: it also contains the database, .git and server source.
+const PUBLIC_FILES = [
+  'index.html', 'catalog.html', 'map.html', '404.html',
+  'script.js', 'catalog.js', 'sw.js', 'styles.css', '2gis.png',
+];
+const sendPublicFile = (fileName) => (req, res) => {
+  if (/\.(html|js|css)$/.test(fileName)) {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  }
+  res.sendFile(fileName, { root: frontendPath });
+};
+app.get('/', sendPublicFile('index.html'));
+for (const fileName of PUBLIC_FILES) {
+  app.get(`/${fileName}`, sendPublicFile(fileName));
+}
+app.use('/assets', express.static(path.join(frontendPath, 'assets')));
 
 // API routes
 app.use('/api', apiRoutes);

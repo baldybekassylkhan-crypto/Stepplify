@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stepplify-offline-v25';
+const CACHE_NAME = 'stepplify-offline-v33';
 const OFFLINE_URL = '/404.html?mode=offline';
 
 const PRECACHE_ASSETS = [

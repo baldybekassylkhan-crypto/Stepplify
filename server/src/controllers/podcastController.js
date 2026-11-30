@@ -36,9 +36,45 @@ function cleanTextForSpeech(text) {
     .trim();
 }
 
-// ElevenLabs TTS generator
+// Bump when the TTS engine/settings change so previously cached MP3s are regenerated.
+const PODCAST_ENGINE_VERSION = 'v3';
+
+// ElevenLabs models in order of preference. eleven_v3 is the most human-sounding
+// (natural pauses, intonation, emotion) and supports both Russian and Kazakh.
+// eleven_multilingual_v2 is the fallback if v3 is unavailable.
+const ELEVEN_MODELS = [
+  {
+    id: 'eleven_v3',
+    // v3 only accepts stability 0.0 (Creative), 0.5 (Natural) or 1.0 (Robust)
+    settings: { stability: 0.5, similarity_boost: 0.75 },
+  },
+  {
+    id: 'eleven_multilingual_v2',
+    // Lower stability + some style = livelier, less monotone delivery
+    settings: { stability: 0.45, similarity_boost: 0.75, style: 0.25, use_speaker_boost: true },
+  },
+];
+
+// ElevenLabs TTS generator — tries the most natural model first
 async function generateElevenLabsAudio(text, apiKey, voiceId = 'pNInz6obpgDQGcFmaJgB') {
-  const maxLen = 4500;
+  let lastErr;
+  for (const model of ELEVEN_MODELS) {
+    try {
+      const audio = await generateElevenLabsWithModel(text, apiKey, voiceId, model);
+      console.log(`[Podcast] ElevenLabs model used: ${model.id}`);
+      return audio;
+    } catch (err) {
+      lastErr = err;
+      const msg = err.response?.data ? Buffer.from(err.response.data).toString('utf8').slice(0, 200) : err.message;
+      console.warn(`[Podcast] ElevenLabs model ${model.id} failed: ${msg}`);
+    }
+  }
+  throw lastErr;
+}
+
+async function generateElevenLabsWithModel(text, apiKey, voiceId, model) {
+  // v3 caps a single request at a lower character count than v2
+  const maxLen = model.id === 'eleven_v3' ? 3000 : 4500;
   const chunks = [];
   if (text.length <= maxLen) {
     chunks.push(text);
@@ -62,13 +98,8 @@ async function generateElevenLabsAudio(text, apiKey, voiceId = 'pNInz6obpgDQGcFm
       `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
       {
         text: chunk,
-        model_id: 'eleven_turbo_v2_5',
-        voice_settings: {
-          stability: 0.6,
-          similarity_boost: 0.8,
-          style: 0.05,
-          use_speaker_boost: true,
-        },
+        model_id: model.id,
+        voice_settings: model.settings,
       },
       {
         headers: {
@@ -77,7 +108,7 @@ async function generateElevenLabsAudio(text, apiKey, voiceId = 'pNInz6obpgDQGcFm
           'Accept': 'audio/mpeg',
         },
         responseType: 'arraybuffer',
-        timeout: 40000,
+        timeout: 90000,
       }
     );
     buffers.push(Buffer.from(response.data));
@@ -206,7 +237,7 @@ export const getArticlePodcastAudio = async (req, res) => {
     const voiceInfo = PRESET_VOICES[voiceKey];
     const elevenVoiceId = voiceInfo.id;
 
-    const filePath = path.join(podcastsDir, `article_${article.id}_${voiceKey}.mp3`);
+    const filePath = path.join(podcastsDir, `article_${article.id}_${voiceKey}_${PODCAST_ENGINE_VERSION}.mp3`);
     const lockKey = `${articleId}_${voiceKey}`;
 
     // Check if audio file already exists and is fresh

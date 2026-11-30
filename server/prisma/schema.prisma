@@ -64,6 +64,8 @@ model Article {
   geoLat       Float?
   geoLng       Float?
   locationName String?
+  weather      String?
+  authorTip    String?
   viewsCount        Int        @default(0)
   verificationScore Int?
   authorId          Int

@@ -780,6 +780,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (artImagesLabel) artImagesLabel.textContent = 'Фотографии';
     // Reset terms checkbox and button state when modal opens fresh
     if (publishTermsCheck) { publishTermsCheck.checked = false; syncPublishBtn(); }
+    // Reset note checkbox and hide note fields
+    const artNoteCheck = document.getElementById('artNoteCheck');
+    if (artNoteCheck) artNoteCheck.checked = false;
+    const noteFields = document.getElementById('publishNoteFields');
+    if (noteFields) noteFields.classList.remove('is-open');
     // Drop any one-off <option> openEditArticle injected below for a
     // legacy region value that didn't match the fixed list — keeps the
     // dropdown clean for publishing a brand-new article.
@@ -802,6 +807,15 @@ document.addEventListener('DOMContentLoaded', () => {
     publishOverlay.setAttribute('aria-hidden', 'false');
     if (typeof updateWordCounter === 'function') updateWordCounter();
   };
+
+  // Wire the "Добавить пометку" checkbox to animate note fields in/out
+  const artNoteCheckEl = document.getElementById('artNoteCheck');
+  const publishNoteFieldsEl = document.getElementById('publishNoteFields');
+  if (artNoteCheckEl && publishNoteFieldsEl) {
+    artNoteCheckEl.addEventListener('change', () => {
+      publishNoteFieldsEl.classList.toggle('is-open', artNoteCheckEl.checked);
+    });
+  }
 
   // Opened from the article reader's "Редактировать" button — server
   // re-checks ownership on PUT regardless of what the UI shows.
@@ -831,6 +845,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('artContent').value = article.content || '';
     document.getElementById('artLocation').value = article.locationName || '';
     document.getElementById('artImages').value = '';
+
+    // Pre-fill weather and authorTip if the article has a note
+    const hasNote = !!(article.weather || article.authorTip);
+    const noteCheckEl = document.getElementById('artNoteCheck');
+    const noteFieldsEl = document.getElementById('publishNoteFields');
+    if (noteCheckEl) noteCheckEl.checked = hasNote;
+    if (noteFieldsEl) noteFieldsEl.classList.toggle('is-open', hasNote);
+    const artWeatherEl = document.getElementById('artWeather');
+    const artAuthorTipEl = document.getElementById('artAuthorTip');
+    if (artWeatherEl) artWeatherEl.value = article.weather || '';
+    if (artAuthorTipEl) artAuthorTipEl.value = article.authorTip || '';
+
     const publishErrorEl = document.getElementById('publishError');
     if (publishErrorEl) publishErrorEl.textContent = '';
     if (aiResultBox) aiResultBox.hidden = true;
@@ -1020,6 +1046,8 @@ document.addEventListener('DOMContentLoaded', () => {
       fd.append('content',  document.getElementById('artContent').value);
       fd.append('region',   document.getElementById('artRegion').value);
       fd.append('locationName', document.getElementById('artLocation').value);
+      fd.append('weather', document.getElementById('artWeather')?.value || '');
+      fd.append('authorTip', document.getElementById('artAuthorTip')?.value || '');
       const files = document.getElementById('artImages').files;
       if (files.length > 3) {
         document.getElementById('publishError').textContent = 'Можно прикрепить максимум 3 фотографии.';
@@ -1658,12 +1686,16 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
     const metaLine = [a.meta, a.region, a.locationName].filter(Boolean).join(' · ');
 
-    const ownerActions = isOwner
-      ? `<div class="article-owner-actions">
-           <button type="button" class="article-owner-btn" id="articleEditBtn">Редактировать</button>
-           <button type="button" class="article-owner-btn article-owner-btn--danger" id="articleDeleteBtn">Удалить</button>
-         </div>`
+    const editBtn = isOwner
+      ? `<button type="button" class="article-owner-btn" id="articleEditBtn">Редактировать</button>`
       : '';
+    const deleteBtn = isOwner
+      ? `<button type="button" class="article-owner-btn article-owner-btn--danger" id="articleDeleteBtn">Удалить</button>`
+      : '';
+    const noteBtn = (a.weather || a.authorTip)
+      ? `<button type="button" class="article-note-btn" id="articleNoteBtn" title="Пометка к статье">?</button>`
+      : '';
+
     const favoriteBtn = `
       <button type="button" class="article-favorite-btn ${a.isFavorite ? 'is-favorite' : ''}" id="articleFavoriteBtn">
         ${renderFavoriteButtonContent(a.isFavorite)}
@@ -1686,7 +1718,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Жалоба
       </button>`;
 
-    const actionsRow = `<div class="article-actions-row" style="display:flex; gap:10px; flex-wrap:wrap;">${favoriteBtn}${gisBtn}${reportBtn}${ownerActions}</div>`;
+    const actionsRow = `<div class="article-actions-row">${favoriteBtn}${gisBtn}${reportBtn}${editBtn}${deleteBtn}${noteBtn}</div>`;
 
     const hasVerification = a.verificationScore !== null && a.verificationScore !== undefined;
     const scoreVal = hasVerification ? a.verificationScore : 0;
@@ -1897,6 +1929,48 @@ document.addEventListener('DOMContentLoaded', () => {
         deleteBtn.disabled = false;
         deleteBtn.textContent = 'Удалить';
       }
+    });
+
+    // Also wire note button if present inside owner actions
+    wireArticleNoteBtn(article);
+  };
+
+  // Wires the "?" note button for any article (owner or not)
+  const wireArticleNoteBtn = (article) => {
+    const noteBtn = document.getElementById('articleNoteBtn');
+    if (!noteBtn) return;
+    noteBtn.addEventListener('click', () => {
+      // Show a styled popup overlay with the note content
+      const existing = document.getElementById('articleNotePopup');
+      if (existing) existing.remove();
+
+      const weatherHtml = article.weather
+        ? `<div class="article-note-item"><div class="article-note-label">Погода</div><div class="article-note-text">${escapeHtml(article.weather)}</div></div>`
+        : '';
+      const tipHtml = article.authorTip
+        ? `<div class="article-note-item"><div class="article-note-label">Рекомендация от автора</div><div class="article-note-text">${escapeHtml(article.authorTip)}</div></div>`
+        : '';
+
+      const popup = document.createElement('div');
+      popup.id = 'articleNotePopup';
+      popup.className = 'article-note-popup';
+      popup.innerHTML = `
+        <div class="article-note-popup-inner">
+          <button type="button" class="article-note-popup-close" id="articleNotePopupClose" aria-label="Закрыть">✕</button>
+          <div class="article-note-popup-title">Пометка к статье</div>
+          ${weatherHtml}${tipHtml}
+        </div>`;
+      document.body.appendChild(popup);
+
+      // Animate in
+      requestAnimationFrame(() => popup.classList.add('is-visible'));
+
+      const close = () => {
+        popup.classList.remove('is-visible');
+        popup.addEventListener('transitionend', () => popup.remove(), { once: true });
+      };
+      document.getElementById('articleNotePopupClose')?.addEventListener('click', close);
+      popup.addEventListener('click', (e) => { if (e.target === popup) close(); });
     });
   };
 
@@ -2394,6 +2468,7 @@ document.addEventListener('DOMContentLoaded', () => {
       wireReviewEditDeleteHandlers(id);
       wireFavoriteAction(id, data);
       wireOwnerActions(id, data);
+      wireArticleNoteBtn(data); // handles non-owner "?" note button
       wireVerificationAction(id);
       wireImageOriginalityModActions(id);
       wireArticleSummary(id);

@@ -2,7 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '8911267751:AAFr07ON9p3QLGPPpbTRCCk7ML6cEc8Th6E';
+import dotenv from 'dotenv';
+
+// ES module imports run before server.js calls dotenv.config(), so load it here.
+dotenv.config();
+
+// Never hardcode this: the repository is public.
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CHATS_FILE = path.join(__dirname, '../../telegram_chats.json');
@@ -155,6 +161,10 @@ async function handleTelegramUpdate(update) {
 
 async function startTelegramPolling() {
   if (isPolling) return;
+  if (!TELEGRAM_BOT_TOKEN) {
+    console.warn('TELEGRAM_BOT_TOKEN is not set: the support bot is disabled.');
+    return;
+  }
   isPolling = true;
 
   while (isPolling) {

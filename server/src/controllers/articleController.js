@@ -56,7 +56,7 @@ export const triggerImageCheck = (articleId, imagePaths) => {
 export const createArticle = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { title, content, category, region, geoLat, geoLng, locationName } = req.body;
+    const { title, content, category, region, geoLat, geoLng, locationName, weather, authorTip } = req.body;
 
     if (!title || !content || !region) {
       return res.status(400).json({ error: 'Укажите заголовок, текст статьи и область.' });
@@ -85,6 +85,8 @@ export const createArticle = async (req, res) => {
         geoLat: geoLat ? parseFloat(geoLat) : null,
         geoLng: geoLng ? parseFloat(geoLng) : null,
         locationName: locationName || null,
+        weather: weather || null,
+        authorTip: authorTip || null,
         authorId: userId,
       },
       include: {
@@ -385,6 +387,8 @@ export const getArticleById = async (req, res) => {
       images: imagesList,
       imageOriginality: origList,
       locationName: article.locationName,
+      weather: article.weather,
+      authorTip: article.authorTip,
       geoLat: article.geoLat,
       geoLng: article.geoLng,
       views: article.viewsCount,
@@ -457,7 +461,7 @@ export const updateArticle = async (req, res) => {
       return res.status(403).json({ error: 'Вы можете редактировать только свои статьи.' });
     }
 
-    const { title, content, category, region, locationName } = req.body;
+    const { title, content, category, region, locationName, weather, authorTip } = req.body;
     if (!title || !content || !region) {
       return res.status(400).json({ error: 'Укажите заголовок, текст статьи и область.' });
     }
@@ -484,6 +488,8 @@ export const updateArticle = async (req, res) => {
         category: selectedCategory,
         region,
         locationName: locationName || null,
+        weather: weather || null,
+        authorTip: authorTip || null,
         ...imagesData,
       },
       include: {
