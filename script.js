@@ -32,8 +32,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedLang = localStorage.getItem('stepplify_lang') || 'rus';
     langBtn.textContent = savedLang;
     
+    // Show the page soon even if Google Translate is slow or blocked.
+    setTimeout(() => { document.documentElement.style.opacity = '1'; }, 1500);
+
     // Attempt to apply translation on load
+    let wantedLang = null;
     const applyTranslation = (langCode) => {
+      wantedLang = langCode;
       if (langCode === 'rus') {
         document.documentElement.style.opacity = '1';
         // When returning to rus, reload might be needed to clear GT changes cleanly,
@@ -41,8 +46,12 @@ document.addEventListener('DOMContentLoaded', () => {
         // it will be fine. Just in case, if they want instant switch:
       }
 
+      // The list appears empty and gets its languages later, sometimes
+      // seconds later. Choosing before that doesn't work, and Google then
+      // picks English by itself, even for readers who chose Kazakh.
       const select = document.querySelector('.goog-te-combo');
-      if (select) {
+      const isReady = select && Array.from(select.options).some((o) => o.value === langMap[langCode]);
+      if (isReady) {
         select.value = langMap[langCode];
         select.dispatchEvent(new Event('change'));
 
@@ -77,7 +86,8 @@ document.addEventListener('DOMContentLoaded', () => {
           setTimeout(() => { document.documentElement.style.opacity = '1'; }, 1500);
         }
       } else {
-        setTimeout(() => applyTranslation(langCode), 200);
+        // Stop waiting if another language has been chosen meanwhile.
+        setTimeout(() => { if (wantedLang === langCode) applyTranslation(langCode); }, 200);
       }
     };
     if (savedLang !== 'rus') {
@@ -147,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // your school/region while verifying a school email — matches
   // highlighted inline, arrow keys + Enter to pick, click also works,
   // closes on Escape or a click outside.
-  const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Sets a fixed <select>'s value, but if that value doesn't match any
   // of its options (e.g. free-text region data from before this field
@@ -189,8 +199,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const renderAvatarInto = (container, user) => {
     if (!container) return;
     container.innerHTML = user && user.avatarUrl
-      ? `<img src="${resolveAvatarUrl(user.avatarUrl)}" alt="" />`
-      : `<span>${getInitials(user ? user.fullName : '')}</span>`;
+      ? `<img src="${escapeHtml(resolveAvatarUrl(user.avatarUrl))}" alt="" />`
+      : `<span>${escapeHtml(getInitials(user ? user.fullName : ''))}</span>`;
   };
 
   // Points -> level (mirrors calculateLevel on the server) -> a short
@@ -587,6 +597,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const registerError = document.getElementById('registerError');
 
   // Check if user is already logged in
+  // Narrow screens have no room for "Выйти" and "Жалобы" in the header
+  // (see .logout-link in styles.css), so the menu gets its own copies.
+  const syncMobileAccountLinks = (user) => {
+    const nav = document.getElementById('navCenter');
+    if (!nav) return;
+    nav.querySelectorAll('.nav-account-link').forEach((el) => el.remove());
+    if (!user) return;
+    const addLink = (text, onClick) => {
+      const link = document.createElement('a');
+      link.href = '#';
+      link.className = 'nav-account-link';
+      link.textContent = text;
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        nav.classList.remove('open');
+        document.getElementById('mobileMenuBtn')?.setAttribute('aria-expanded', 'false');
+        onClick();
+      });
+      nav.appendChild(link);
+    };
+    if (user.role === 'moderator' || user.role === 'admin') addLink('Жалобы', () => window.openAdminReportsModal());
+    addLink('Выйти', () => logoutLink.click());
+  };
+
   const updateNavFromStorage = () => {
     const token = localStorage.getItem('stepplify_token');
     const user  = JSON.parse(localStorage.getItem('stepplify_user') || 'null');
@@ -596,6 +630,8 @@ document.addEventListener('DOMContentLoaded', () => {
       userNavName.textContent  = user.fullName.split(' ')[0]; // first name only
       renderAvatarInto(userNavAvatar, user);
       userNavPoints.textContent = `⭐ ${user.points} б`;
+
+      syncMobileAccountLinks(user);
 
       let adminLink = document.getElementById('adminReportsLink');
       if (user.role === 'moderator' || user.role === 'admin') {
@@ -637,15 +673,25 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .then(r => r.ok ? r.json() : null)
       .then(freshUser => {
-        if (freshUser) {
+        // The reader may have logged out or switched accounts meanwhile.
+        if (freshUser && localStorage.getItem('stepplify_token') === token) {
           const merged = { ...user, ...freshUser };
           localStorage.setItem('stepplify_user', JSON.stringify(merged));
+          if (merged.role !== user.role) {
+            updateNavFromStorage();
+          } else {
+            userNavName.textContent = merged.fullName.split(' ')[0];
+            userNavPoints.textContent = `⭐ ${merged.points} б`;
+            renderAvatarInto(userNavAvatar, merged);
+          }
         }
       })
       .catch(() => {});
     } else {
       signInLink.style.display = '';
       userNav.style.display    = 'none';
+      document.getElementById('adminReportsLink')?.remove();
+      syncMobileAccountLinks(null);
     }
   };
   updateNavFromStorage();
@@ -995,14 +1041,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const verdict = data.verdict || 'needs_review';
     const verdictLabel = { approved: '✅ Готово к публикации', needs_review: '⚠️ Стоит перепроверить', rejected: '⛔ Публикация заблокирована' }[verdict] || verdict;
 
-    const parts = [`<div class="ai-verdict ai-verdict--${verdict}">${verdictLabel}</div>`];
-    if (data.summary) parts.push(`<p class="ai-summary">${data.summary}</p>`);
-    if (data.profanityNote) parts.push(`<p class="ai-note ai-note--bad">🤬 ${data.profanityNote}</p>`);
+    const parts = [`<div class="ai-verdict ai-verdict--${escapeHtml(verdict)}">${escapeHtml(verdictLabel)}</div>`];
+    if (data.summary) parts.push(`<p class="ai-summary">${escapeHtml(data.summary)}</p>`);
+    if (data.profanityNote) parts.push(`<p class="ai-note ai-note--bad">🤬 ${escapeHtml(data.profanityNote)}</p>`);
     if (Array.isArray(data.factualConcerns) && data.factualConcerns.length) {
-      const items = data.factualConcerns.map((c) => `<li>${c}</li>`).join('');
+      const items = data.factualConcerns.map((c) => `<li>${escapeHtml(c)}</li>`).join('');
       parts.push(`<p class="ai-note">🔎 Проверьте эти утверждения:</p><ul class="ai-facts">${items}</ul>`);
     }
-    if (data.isMock && data.message) parts.push(`<p class="ai-note ai-note--muted">${data.message}</p>`);
+    if (data.isMock && data.message) parts.push(`<p class="ai-note ai-note--muted">${escapeHtml(data.message)}</p>`);
 
     parts.push('<p class="ai-note">Что изменил ИИ:</p>');
     parts.push(buildDiffHtml(data.originalText || '', data.correctedText || data.improvedText || ''));
@@ -1122,10 +1168,10 @@ document.addEventListener('DOMContentLoaded', () => {
           const renderCard = (a) => {
             return `
             <article class="article-card" data-id="${a.id}">
-              <h3>${a.title}</h3>
-              <div class="article-author">${a.author}</div>
+              <h3>${escapeHtml(a.title)}</h3>
+              <div class="article-author">${escapeHtml(a.author)}</div>
               <div class="article-meta">
-                <span>${a.meta}</span>
+                <span>${escapeHtml(a.meta)}</span>
                 <span>👀 ${a.views}</span>
               </div>
             </article>`;
@@ -1276,9 +1322,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const renderAvatarElement = (avatarUrl, name, isSmall = false) => {
     const cls = isSmall ? 'threads-avatar threads-avatar--sm' : 'threads-avatar';
     if (avatarUrl) {
-      return `<div class="${cls}"><img src="${resolveAvatarUrl(avatarUrl)}" alt="" class="threads-avatar-img" /></div>`;
+      return `<div class="${cls}"><img src="${escapeHtml(resolveAvatarUrl(avatarUrl))}" alt="" class="threads-avatar-img" /></div>`;
     }
-    return `<div class="${cls}">${getInitials(name)}</div>`;
+    return `<div class="${cls}">${escapeHtml(getInitials(name))}</div>`;
   };
 
   const renderReviewsList = (reviews) => {
@@ -2640,16 +2686,16 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="top10-row">
             <span class="top10-rank">${medals[i] || `#${u.rank}`}</span>
             <div class="top10-info">
-              <div class="top10-name">${u.name}</div>
-              <div class="top10-meta">${u.meta}</div>
+              <div class="top10-name">${escapeHtml(u.name)}</div>
+              <div class="top10-meta">${escapeHtml(u.meta)}</div>
             </div>
             <div class="top10-pts">
-              <div class="top10-weekly">+${u.monthlyPoints} <span>за месяц</span></div>
+              <div class="top10-weekly">${u.monthlyPoints > 0 ? '+' : ''}${u.monthlyPoints} <span>за месяц</span></div>
             </div>
           </div>
         `).join('');
       } catch (err) {
-        top10List.innerHTML = `<div class="auth-error">Не удалось загрузить рейтинг: ${err.message}</div>`;
+        top10List.innerHTML = `<div class="auth-error">Не удалось загрузить рейтинг: ${escapeHtml(err.message)}</div>`;
       }
     });
 
@@ -3141,7 +3187,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ---------- Friends tab ----------
     const renderFriendRow = (user, actionsHtml) => `
       <div class="friend-row" data-user-id="${user.id}">
-        <div class="friend-row-avatar clickable-profile" data-user-id="${user.id}">${user.avatarUrl ? `<img src="${resolveAvatarUrl(user.avatarUrl)}" alt="" />` : `<span>${getInitials(user.fullName)}</span>`}</div>
+        <div class="friend-row-avatar clickable-profile" data-user-id="${user.id}">${user.avatarUrl ? `<img src="${escapeHtml(resolveAvatarUrl(user.avatarUrl))}" alt="" />` : `<span>${escapeHtml(getInitials(user.fullName))}</span>`}</div>
         <div class="friend-row-info clickable-profile" data-user-id="${user.id}">
           <div class="friend-row-name">${escapeHtml(user.fullName)}</div>
           <div class="friend-row-meta">${escapeHtml(user.school || '')}${user.grade ? ' · ' + escapeHtml(user.grade) : ''} · ⭐ ${user.points ?? 0}</div>
@@ -3390,7 +3436,7 @@ document.addEventListener('DOMContentLoaded', () => {
         profileArticlesCount.textContent = data.articlesCount;
         renderProfileArticles(data.articles);
       } catch (err) {
-        profileArticlesList.innerHTML = `<div class="auth-error">Не удалось загрузить профиль: ${err.message}</div>`;
+        profileArticlesList.innerHTML = `<div class="auth-error">Не удалось загрузить профиль: ${escapeHtml(err.message)}</div>`;
       }
     });
 
@@ -4311,7 +4357,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const update = () => {
       const runway = section.offsetHeight - window.innerHeight;
-      const p = runway > 0
+      const p = runway > 0 && section.classList.contains('js-yurt-active')
         ? Math.min(1, Math.max(0, -section.getBoundingClientRect().top / runway))
         : 0;
       render(p * TURNS * 2 * Math.PI);
@@ -4332,7 +4378,31 @@ document.addEventListener('DOMContentLoaded', () => {
     // fact (see styles.css), so the section stretches with the list
     // instead of the facts flicking past faster the more there are.
     section.style.setProperty('--yurt-steps', steps);
-    section.classList.add('js-yurt-active');
+
+    // On short screens (a phone on its side, a small laptop window) the
+    // pinned scene is taller than the viewport: the yurt slid under the
+    // header and the facts fell off the bottom. There the section stays in
+    // its plain, scrollable form.
+    const stickyEl = document.getElementById('yurtSticky');
+    const layoutEl = section.querySelector('.yurt-layout');
+    const choosePinning = () => {
+      section.classList.add('js-yurt-active');
+      const pad = getComputedStyle(stickyEl);
+      const needed = layoutEl.offsetHeight + parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom);
+      section.classList.toggle('js-yurt-active', needed <= window.innerHeight + 1);
+    };
+    choosePinning();
+
+    // Phones fire resize whenever the address bar hides, and switching
+    // modes then would make the page jump, so small changes are ignored.
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === lastW && Math.abs(window.innerHeight - lastH) < 130) return;
+      lastW = window.innerWidth;
+      lastH = window.innerHeight;
+      choosePinning();
+    }, { passive: true });
 
     let ticking = false;
     const onScroll = () => {
@@ -4568,10 +4638,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderCard = (a) => {
       return `
       <article class="article-card" data-id="${a.id ?? ''}">
-        <h3>${a.title}</h3>
-        <div class="article-author">${a.author}</div>
+        <h3>${escapeHtml(a.title)}</h3>
+        <div class="article-author">${escapeHtml(a.author)}</div>
         <div class="article-meta">
-          <span>${a.meta}</span>
+          <span>${escapeHtml(a.meta)}</span>
           <span>👀 ${a.views}</span>
         </div>
       </article>`;
@@ -4857,6 +4927,8 @@ window.openReportModal = (type, id) => {
   overlay.classList.add('open');
 };
 
+const escapeReportText = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 window.openAdminReportsModal = async () => {
   const token = localStorage.getItem('stepplify_token');
   const overlay = document.getElementById('adminReportsOverlay');
@@ -4885,15 +4957,15 @@ window.openAdminReportsModal = async () => {
         <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
           <strong 
             style="color:#fff; ${r.targetArticleId ? 'cursor:pointer; text-decoration:underline;' : ''}" 
-            ${r.targetArticleId ? `onclick="document.getElementById('adminReportsOverlay').classList.remove('open'); window.openArticleModal(${r.targetArticleId}, '${r.targetType}', ${r.targetId})"` : ''}
+            ${r.targetArticleId ? `onclick="document.getElementById('adminReportsOverlay').classList.remove('open'); window.openArticleModal(${Number(r.targetArticleId)}, '${['article', 'review', 'reply'].includes(r.targetType) ? r.targetType : ''}', ${Number(r.targetId)})"` : ''}
           >
-            ID: ${r.id} | ${r.targetTitle || `Тип: ${r.targetType} (${r.targetId})`}
+            ID: ${r.id} | ${escapeReportText(r.targetTitle || `Тип: ${r.targetType} (${r.targetId})`)}
           </strong>
           <span style="color:${r.status === 'pending' ? 'var(--accent)' : 'gray'};">${r.status}</span>
         </div>
         <div style="color:rgba(255,255,255,0.7); font-size:0.9rem; margin-bottom:8px;">
-          От: ${r.user.fullName} (${r.user.email})<br>
-          Причина: ${r.reason}
+          От: ${escapeReportText(r.user.fullName)} (${escapeReportText(r.user.email)})<br>
+          Причина: ${escapeReportText(r.reason)}
         </div>
         ${r.status === 'pending' ? `
           <div style="display:flex; gap:8px; margin-top:8px;">

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stepplify-offline-v33';
+const CACHE_NAME = 'stepplify-offline-v34';
 const OFFLINE_URL = '/404.html?mode=offline';
 
 const PRECACHE_ASSETS = [
@@ -43,6 +43,11 @@ self.addEventListener('fetch', (event) => {
   // Only intercept GET requests for web pages/assets
   if (event.request.method !== 'GET') return;
 
+  // API answers can be personal (profile, friends, reports). They must not
+  // stay on a shared computer after logout, so the browser handles them.
+  if (event.request.headers.has('Authorization')) return;
+  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -67,8 +72,9 @@ self.addEventListener('fetch', (event) => {
           if (offlinePage) {
             return offlinePage;
           }
-          return caches.match('/404.html');
+          return (await caches.match('/404.html')) || Response.error();
         }
+        return Response.error();
       })
   );
 });

@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     region: new URLSearchParams(window.location.search).get('region') || null,
   };
 
-  const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const matchesFilters = (article) => {
     if (state.region && article.region !== state.region) return false;

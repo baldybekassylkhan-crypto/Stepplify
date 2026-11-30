@@ -1700,7 +1700,10 @@ body.map-page {
   }
   /* Stacked layout — a sticky figure would just hang over the facts. */
   .yurt-section:not(.js-yurt-active) .yurt-figure {
-    position: static;
+    /* Not static: the halo is sized from this box, and without it the
+       halo grew to the whole section and made the page scroll sideways. */
+    position: relative;
+    top: auto;
   }
   .yurt-svg {
     height: clamp(180px, 30vh, 280px);
@@ -1800,8 +1803,7 @@ body.map-page {
   /* Breaks lines at more even lengths instead of stranding a single
      word (or half a word's width) alone on its own line. */
   text-wrap: balance;
-  -webkit-hyphens: auto;
-  hyphens: auto;
+  overflow-wrap: break-word;
 }
 
 .about-text {
@@ -2589,7 +2591,7 @@ body.map-page {
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .mobile-menu-btn {
     display: flex;
   }
@@ -2609,10 +2611,10 @@ body.map-page {
     gap: 2px;
     padding: 10px 18px;
     border-radius: 20px;
-    background: var(--nav-bg);
+    /* Solid: on glass, the page's own text showed through the links. A
+       blur here wouldn't help, it can't see past the blurred header. */
+    background: #101b2b;
     border: 1px solid var(--nav-border);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
   }
 
@@ -2631,7 +2633,9 @@ body.map-page {
   .nav-center a.active {
     color: var(--accent);
   }
+}
 
+@media (max-width: 900px) {
   .winners-panel {
     flex-direction: column;
     align-items: stretch;
@@ -6314,14 +6318,6 @@ body.map-page {
     height: 28px;
   }
 
-  .logout-link {
-    display: none;
-  }
-
-  .lang-toggle {
-    display: none;
-  }
-
   .mobile-menu-btn {
     width: 36px;
     height: 36px;
@@ -7006,3 +7002,182 @@ body {
   margin: 0 !important;
 }
 
+/* ---------- Layout fixes: overlapping, clipped and unreadable text ---------- */
+
+/* --- Header and menu --- */
+.nav-center a,
+.topbar .logout-link {
+  white-space: nowrap;
+}
+
+.user-nav-name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-account-link {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .topbar.is-light .nav-center {
+    background: #fffbf4;
+    border-color: rgba(22, 34, 46, 0.12);
+  }
+}
+
+/* Narrow screens: "Выйти" and "Жалобы" move into the menu (script.js). */
+@media (max-width: 768px) {
+  .topbar .logout-link {
+    display: none;
+  }
+
+  .nav-center .nav-account-link {
+    display: block;
+  }
+}
+
+/* The white map slides under the glass header and hid its white links. */
+body.map-page .topbar:not(.is-light) {
+  background: rgba(8, 16, 34, 0.88);
+}
+
+/* --- Long words, names and links wrap instead of sticking out --- */
+.article-card h3,
+.article-card .article-author,
+.article-card .article-meta,
+.article-reader-title,
+.article-reader-meta,
+.article-reader-body,
+.threads-text,
+.top10-meta,
+.pub-profile-name,
+.pub-profile-meta,
+.pub-profile-article-title,
+#adminReportsList {
+  overflow-wrap: anywhere;
+}
+
+.article-card .article-meta {
+  gap: 10px;
+}
+
+.article-card .article-meta > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.profile-name-input,
+.profile-stat-input {
+  text-overflow: ellipsis;
+}
+
+.profile-tab-badge[hidden] {
+  display: none;
+}
+
+/* The row used to scroll sideways with no visible hint. */
+.article-actions-row {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+@media (max-width: 480px) {
+  .top10-weekly span {
+    display: block;
+    margin-left: 0;
+  }
+
+  .gpt-code {
+    font-size: 30px;
+    letter-spacing: -1px;
+  }
+
+  .gpt-path {
+    min-width: 40px;
+    margin: 0 10px;
+  }
+}
+
+/* --- About: a panel behind the text, not bare clouds and grass --- */
+.about-content {
+  width: calc(100% - 32px);
+  margin: 32px auto 48px;
+  padding: 48px 40px;
+  border-radius: 28px;
+  border: 1px solid var(--nav-border);
+  background: rgba(8, 24, 48, 0.8);
+}
+
+.about-section .about-eyebrow,
+.about-section .arp-label {
+  color: #ff9aa5;
+}
+
+/* Below this the two columns wrap, so the divider moves above the text. */
+@media (max-width: 900px) {
+  .about-header {
+    display: block;
+  }
+
+  .about-header-right {
+    border-left: none;
+    padding-left: 0;
+    padding-top: 20px;
+    margin-top: 20px;
+    border-top: 2px solid rgba(255, 255, 255, 0.2);
+  }
+
+  /* On phones the prize text lands on the bright yellow grass. */
+  .gp-container {
+    background: rgba(8, 24, 48, 0.72);
+  }
+}
+
+@media (max-width: 560px) {
+  .about-content {
+    padding: 32px 20px;
+  }
+}
+
+/* --- Yurt facts: mountains and clouds no longer run through the text --- */
+.yurt-section {
+  /* clip, not hidden: hidden would break the sticky scene. */
+  overflow-x: clip;
+}
+
+.yurt-panel {
+  padding: 24px 28px;
+  border-radius: 24px;
+  /* Sky colour, so it follows day, dusk and night together with the ink. */
+  background: var(--sky-mid, #3a82c8);
+}
+
+.yurt-fact-text,
+.yurt-count {
+  color: var(--ink, #101822);
+}
+
+/* In the plain list the scene is several screens tall, so percentage
+   heights would stretch the hills and mountains over the text. */
+.yurt-section:not(.js-yurt-active) .yurt-sticky {
+  padding-bottom: 260px;
+}
+
+.yurt-section:not(.js-yurt-active) .yurt-horizon {
+  height: 180px;
+}
+
+.yurt-section:not(.js-yurt-active) .yurt-mountains {
+  bottom: 70px;
+  height: 170px;
+}
+
+@media (max-width: 640px) {
+  .yurt-panel {
+    padding: 16px 18px;
+    border-radius: 18px;
+  }
+}

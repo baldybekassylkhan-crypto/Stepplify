@@ -63,6 +63,10 @@ export const getMonthlyTop = async (req, res) => {
           gte: thirtyDaysAgo,
         },
       },
+      // "Top by points gained" must not include people who lost points.
+      having: {
+        points: { _sum: { gt: 0 } },
+      },
       orderBy: {
         _sum: {
           points: 'desc',

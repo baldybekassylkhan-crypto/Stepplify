@@ -9,6 +9,9 @@ export const createReport = async (req, res) => {
     if (!reason || !targetType || !targetId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
+    if (!['article', 'review', 'reply'].includes(targetType) || !Number.isInteger(Number(targetId))) {
+      return res.status(400).json({ error: 'Invalid report target' });
+    }
 
     const report = await prisma.report.create({
       data: {
