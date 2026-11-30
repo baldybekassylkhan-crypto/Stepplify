@@ -31,6 +31,7 @@ shot2.js
 phrase-*.png
 
 # Vercel
+server/prisma/schema.postgres.prisma
 .vercel/
 dist/
 

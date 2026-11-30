@@ -10,8 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:seed": "node src/seed.js",
-    "vercel-build": "prisma generate && node scripts/setup-turso.mjs && node scripts/build-static.mjs",
-    "turso:setup": "node scripts/setup-turso.mjs",
+    "vercel-build": "node scripts/setup-supabase.mjs && node scripts/build-static.mjs",
     "make-admin": "node scripts/make-admin.mjs",
     "telegram:webhook": "node scripts/set-telegram-webhook.mjs"
   },
@@ -24,10 +23,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@libsql/client": "^0.8.1",
-    "@prisma/adapter-libsql": "^6.19.3",
     "@prisma/client": "^6.19.3",
-    "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.12.0",
     "axios": "^1.7.9",
     "bcryptjs": "^2.4.3",

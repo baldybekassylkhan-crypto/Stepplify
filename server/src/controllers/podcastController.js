@@ -148,14 +148,19 @@ function splitTextForGoogleTts(text, maxLen = 180) {
   return chunks;
 }
 
-async function fetchGoogleTtsChunk(text) {
+async function fetchGoogleTtsChunk(text, attempts = 3) {
   const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=ru&client=tw-ob`;
-  const res = await axios.get(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-    responseType: 'arraybuffer',
-    timeout: 10000,
-  });
-  return Buffer.from(res.data);
+  try {
+    const res = await axios.get(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      responseType: 'arraybuffer',
+      timeout: 10000,
+    });
+    return Buffer.from(res.data);
+  } catch (err) {
+    if (attempts <= 1) throw err;
+    return fetchGoogleTtsChunk(text, attempts - 1);
+  }
 }
 
 async function generateGoogleTtsAudio(text) {
