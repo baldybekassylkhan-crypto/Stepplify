@@ -7101,19 +7101,21 @@ body.map-page .topbar:not(.is-light) {
   }
 }
 
-/* --- About: a panel behind the text, not bare clouds and grass --- */
-.about-content {
-  width: calc(100% - 32px);
-  margin: 32px auto 48px;
-  padding: 48px 40px;
-  border-radius: 28px;
-  border: 1px solid var(--nav-border);
-  background: rgba(8, 24, 48, 0.8);
-}
-
+/* --- About: no panel behind the text (the owner's choice), so the
+   shadow alone keeps the letters readable over clouds and grass --- */
 .about-section .about-eyebrow,
 .about-section .arp-label {
   color: #ff9aa5;
+}
+
+.about-section .about-eyebrow,
+.about-section .about-title,
+.about-section .about-text,
+.about-section .arp-card {
+  text-shadow:
+    0 1px 2px rgba(4, 18, 40, 0.9),
+    0 0 10px rgba(4, 18, 40, 0.75),
+    0 0 22px rgba(4, 18, 40, 0.55);
 }
 
 /* Below this the two columns wrap, so the divider moves above the text. */
@@ -7133,12 +7135,6 @@ body.map-page .topbar:not(.is-light) {
   /* On phones the prize text lands on the bright yellow grass. */
   .gp-container {
     background: rgba(8, 24, 48, 0.72);
-  }
-}
-
-@media (max-width: 560px) {
-  .about-content {
-    padding: 32px 20px;
   }
 }
 
